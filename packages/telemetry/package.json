@@ -1,1 +1,16 @@
-{"name":"@titan-sdk/telemetry","version":"0.1.0","private":false,"main":"./src/index.ts","types":"./src/index.ts","dependencies":{},"devDependencies":{"typescript":"~5.8.3"},"scripts":{"build":"echo build","test":"echo test","lint":"echo lint"}}
+{
+  "name": "@titan-sdk/telemetry",
+  "version": "0.1.0",
+  "private": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc --strict --target ES2020 --module commonjs --declaration --outDir dist src/index.ts",
+    "test": "pnpm run build && node --test test/*.test.cjs",
+    "lint": "tsc --strict --noEmit --target ES2020 --module commonjs src/index.ts"
+  },
+  "devDependencies": {
+    "typescript": "~5.8.3"
+  }
+}

@@ -1,4 +1,7 @@
-# @titan/sdk — JavaScript/TypeScript SDK Reference
+# @titan-sdk/client — JavaScript/TypeScript SDK Reference
+
+> [!WARNING]
+> **Implementation status (2026-12):** The package exports a typed `createTitanClient` factory and a transport adapter contract, plus the telemetry parser in the separate `@titan-sdk/telemetry` package. A protocol-specific transport is **not bundled**: applications must supply an adapter that matches the deployed Titan service contracts. No undocumented REST/gRPC paths or response formats are assumed.
 
 > **Version 0.1.0** — Typed client bindings for all Titan Production Suite gRPC services.
 
@@ -19,7 +22,7 @@
 **npm:**
 
 ```bash
-npm install @titan/sdk
+npm install @titan-sdk/client
 ```
 
 **pnpm workspace reference** (monorepo):
@@ -27,7 +30,7 @@ npm install @titan/sdk
 ```json
 {
   "dependencies": {
-    "@titan/sdk": "workspace:*"
+    "@titan-sdk/client": "workspace:*"
   }
 }
 ```
@@ -35,14 +38,16 @@ npm install @titan/sdk
 ## Quick Start
 
 ```ts
-import { createTitanClient, type TitanSDK, type Device, type Job } from '@titan/sdk';
+import { createTitanClient, type TitanSDK, type TitanTransport, type Device, type Job } from '@titan-sdk/client';
+
+// Implement this adapter with the generated gRPC-web client or authenticated
+// gateway client used by your deployment. The SDK intentionally does not
+// invent service URLs, RPC names, or wire formats.
+declare const titanTransport: TitanTransport;
 
 async function main() {
   const sdk: TitanSDK = createTitanClient({
-    authServiceUrl: 'https://auth.titan.local:50051',
-    deviceSyncUrl: 'https://devicesync.titan.local:50052',
-    colorVisionUrl: 'https://colorvision.titan.local:50053',
-    productionIntelUrl: 'https://prodintel.titan.local:50054',
+    transport: titanTransport,
     timeout: 30_000,
   });
 
@@ -72,7 +77,7 @@ main().catch(console.error);
 ## Color Management
 
 ```ts
-import type { TitanSDK, LabColor, RGBColor, ICCProfile, SpotColor, DeltaEResult } from '@titan/sdk';
+import type { TitanSDK, LabColor, RGBColor, ICCProfile, SpotColor, DeltaEResult } from '@titan-sdk/client';
 
 async function colorExamples(sdk: TitanSDK) {
   // Convert an sRGB color to Lab.
@@ -105,7 +110,7 @@ async function colorExamples(sdk: TitanSDK) {
 ## ICC Profile Management
 
 ```ts
-import type { TitanSDK, ICCProfile } from '@titan/sdk';
+import type { TitanSDK, ICCProfile } from '@titan-sdk/client';
 
 async function profileExamples(sdk: TitanSDK) {
   // List all installed profiles.
@@ -132,7 +137,7 @@ async function profileExamples(sdk: TitanSDK) {
 ## Compliance Testing
 
 ```ts
-import type { TitanSDK, LabColor, ComplianceResult } from '@titan/sdk';
+import type { TitanSDK, LabColor, ComplianceResult } from '@titan-sdk/client';
 
 async function complianceExample(sdk: TitanSDK) {
   // Fetch the Fogra39 target for reference.
@@ -162,7 +167,7 @@ async function complianceExample(sdk: TitanSDK) {
 ## Device and Job Management
 
 ```ts
-import type { TitanSDK, Device, Job, JobStatus } from '@titan/sdk';
+import type { TitanSDK, Device, Job, JobStatus } from '@titan-sdk/client';
 
 async function deviceJobExamples(sdk: TitanSDK) {
   // List all devices.
@@ -201,7 +206,7 @@ async function deviceJobExamples(sdk: TitanSDK) {
 ## Nesting Optimization
 
 ```ts
-import type { TitanSDK, NestingPart, NestingResult } from '@titan/sdk';
+import type { TitanSDK, NestingPart, NestingResult } from '@titan-sdk/client';
 
 async function nestingExample(sdk: TitanSDK) {
   const parts: NestingPart[] = [
@@ -235,7 +240,7 @@ async function nestingExample(sdk: TitanSDK) {
 Subscribe to real-time job updates from the SDK client:
 
 ```ts
-import type { TitanSDK, Job } from '@titan/sdk';
+import type { TitanSDK, Job } from '@titan-sdk/client';
 
 async function realtimeExample(sdk: TitanSDK) {
   const job: Job = await sdk.jobs.submit({
@@ -266,10 +271,10 @@ async function realtimeExample(sdk: TitanSDK) {
 
 ## Error Handling
 
-The SDK throws typed errors. Catch and inspect them:
+The SDK throws `TitanSDKError` for configuration and input validation failures, and wraps unexpected transport failures as `UNKNOWN`. A transport adapter should map known service errors to the corresponding `TitanSDKError` code. Catch and inspect them:
 
 ```ts
-import { TitanSDKError, type TitanSDK } from '@titan/sdk';
+import { TitanSDKError, type TitanSDK } from '@titan-sdk/client';
 
 async function safeExample(sdk: TitanSDK) {
   try {
@@ -288,19 +293,17 @@ async function safeExample(sdk: TitanSDK) {
 
 ## API Reference
 
-### `createTitanClient(config: TitanClientConfig): TitanSDK`
+### `createTitanClient(config: TitanClientConfig & { transport: TitanTransport }): TitanSDK`
 
-Factory function. Returns a `TitanSDK` instance connected to the configured services.
+Factory function. Returns a typed `TitanSDK` facade over the required `TitanTransport`. The adapter is responsible for protocol, authentication, endpoint selection, enforcing the supplied request deadline, and mapping deployed service errors to `TitanSDKError` codes.
 
 ### `TitanClientConfig`
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `authServiceUrl` | `string?` | — | Auth service gRPC endpoint |
-| `colorVisionUrl` | `string?` | — | Color Vision service endpoint |
-| `productionIntelUrl` | `string?` | — | Production Intel service endpoint |
-| `deviceSyncUrl` | `string?` | — | DeviceSync service endpoint |
-| `timeout` | `number?` | — | Request timeout in milliseconds |
+| `timeout` | `number?` | `30000` | Per-request deadline in milliseconds, passed to the transport adapter |
+
+Service URLs and credentials belong to the caller-supplied transport adapter. This keeps the SDK independent of undocumented endpoint paths and deployment-specific authentication.
 
 ### `sdk.auth`
 
