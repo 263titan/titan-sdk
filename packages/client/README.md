@@ -271,7 +271,7 @@ async function realtimeExample(sdk: TitanSDK) {
 
 ## Error Handling
 
-The SDK throws typed errors. Catch and inspect them:
+The SDK throws `TitanSDKError` for configuration and input validation failures, and wraps unexpected transport failures as `UNKNOWN`. A transport adapter should map known service errors to the corresponding `TitanSDKError` code. Catch and inspect them:
 
 ```ts
 import { TitanSDKError, type TitanSDK } from '@titan-sdk/client';
@@ -293,19 +293,17 @@ async function safeExample(sdk: TitanSDK) {
 
 ## API Reference
 
-### `createTitanClient(config: TitanClientConfig): TitanSDK`
+### `createTitanClient(config: TitanClientConfig & { transport: TitanTransport }): TitanSDK`
 
-Factory function. Returns a typed `TitanSDK` facade over the supplied `TitanTransport`. The transport adapter is responsible for protocol, authentication, endpoint selection, and mapping the deployed service contracts.
+Factory function. Returns a typed `TitanSDK` facade over the required `TitanTransport`. The adapter is responsible for protocol, authentication, endpoint selection, enforcing the supplied request deadline, and mapping deployed service errors to `TitanSDKError` codes.
 
 ### `TitanClientConfig`
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `authServiceUrl` | `string?` | — | Auth service gRPC endpoint |
-| `colorVisionUrl` | `string?` | — | Color Vision service endpoint |
-| `productionIntelUrl` | `string?` | — | Production Intel service endpoint |
-| `deviceSyncUrl` | `string?` | — | DeviceSync service endpoint |
-| `timeout` | `number?` | — | Request timeout in milliseconds |
+| `timeout` | `number?` | `30000` | Per-request deadline in milliseconds, passed to the transport adapter |
+
+Service URLs and credentials belong to the caller-supplied transport adapter. This keeps the SDK independent of undocumented endpoint paths and deployment-specific authentication.
 
 ### `sdk.auth`
 
