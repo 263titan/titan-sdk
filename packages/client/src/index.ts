@@ -316,12 +316,12 @@ export function createTitanClient(config: TitanClientConfig & { transport: Titan
 
   return {
     auth: {
-      login: (username, password) => {
+      login: async (username, password) => {
         requireText(username, 'username');
         requireText(password, 'password');
         return request<TitanAuth>('auth', 'login', { username, password });
       },
-      validate: (token) => {
+      validate: async (token) => {
         requireText(token, 'token');
         return request<boolean>('auth', 'validate', { token });
       },
@@ -334,7 +334,7 @@ export function createTitanClient(config: TitanClientConfig & { transport: Titan
     },
     profiles: {
       list: () => request<ICCProfile[]>('profiles', 'list'),
-      import: (filePath) => { requireText(filePath, 'filePath'); return request<ICCProfile>('profiles', 'import', { filePath }); },
+      import: async (filePath) => { requireText(filePath, 'filePath'); return request<ICCProfile>('profiles', 'import', { filePath }); },
       compare: (a, b) => request<{ score: number; recommendations: string[] }>('profiles', 'compare', { a, b }),
     },
     compliance: {
@@ -343,11 +343,11 @@ export function createTitanClient(config: TitanClientConfig & { transport: Titan
     },
     devices: {
       list: () => request<Device[]>('devices', 'list'),
-      getStatus: (deviceId) => { requireText(deviceId, 'deviceId'); return request<Device>('devices', 'getStatus', { deviceId }); },
+      getStatus: async (deviceId) => { requireText(deviceId, 'deviceId'); return request<Device>('devices', 'getStatus', { deviceId }); },
     },
     jobs: {
       list: (filter) => request<Job[]>('jobs', 'list', filter),
-      submit: (job) => {
+      submit: async (job) => {
         if (!job || typeof job !== 'object') throw new TitanSDKError('INVALID_REQUEST', 'job must be an object.');
         requireText(job.title, 'job.title');
         requireText(job.type, 'job.type');
@@ -357,14 +357,14 @@ export function createTitanClient(config: TitanClientConfig & { transport: Titan
       cancel: async (jobId) => { requireText(jobId, 'jobId'); await request<void>('jobs', 'cancel', { jobId }); },
     },
     nesting: {
-      score: (parts, materialWidth, kerfWidth) => {
+      score: async (parts, materialWidth, kerfWidth) => {
         validateParts(parts);
         if (!Number.isFinite(materialWidth) || materialWidth <= 0 || !Number.isFinite(kerfWidth) || kerfWidth < 0) {
           throw new TitanSDKError('INVALID_REQUEST', 'materialWidth must be positive and kerfWidth must be non-negative.');
         }
         return request<NestingResult>('nesting', 'score', { parts, materialWidth, kerfWidth });
       },
-      optimize: (parts, materialWidth, iterations = 50) => {
+      optimize: async (parts, materialWidth, iterations = 50) => {
         validateParts(parts);
         if (!Number.isFinite(materialWidth) || materialWidth <= 0 || !Number.isSafeInteger(iterations) || iterations < 1) {
           throw new TitanSDKError('INVALID_REQUEST', 'materialWidth and iterations must be positive valid values.');
