@@ -48,3 +48,17 @@ test("rejects non-finite values and invalid timestamps", () => {
   assert.equal(result.accepted, 0);
   assert.equal(result.rejected, 2);
 });
+
+test("bounds input size and record count", () => {
+  assert.throws(() => parseSensorFeed("12345", { maxInputLength: 4 }), /input limit/);
+  assert.throws(() => parseSensorFeed([{}, {}], { maxRecords: 1 }), /record limit/);
+  assert.throws(() => parseSensorFeed([], { maxRecords: 0 }), /positive safe integer/);
+});
+
+test("rejects non-decimal numeric strings", () => {
+  const result = parseSensorFeed([
+    { sensorId: "s1", metric: "voltage", value: "0x10", timestamp: "2026-01-01T00:00:00Z" }
+  ]);
+  assert.equal(result.accepted, 0);
+  assert.match(result.errors[0].message, /finite number/);
+});
