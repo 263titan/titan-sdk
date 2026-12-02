@@ -245,13 +245,13 @@ export type TitanSDKErrorCode =
 /** Error shape shared by SDK transport adapters and callers. */
 export class TitanSDKError extends Error {
   readonly code: TitanSDKErrorCode;
-  readonly cause?: unknown;
+  readonly originalCause?: unknown;
 
   constructor(code: TitanSDKErrorCode, message: string, cause?: unknown) {
     super(message);
     this.name = 'TitanSDKError';
     this.code = code;
-    this.cause = cause;
+    this.originalCause = cause;
   }
 }
 
