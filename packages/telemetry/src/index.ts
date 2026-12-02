@@ -135,7 +135,7 @@ export function parseSensorFeed(
     const rawValue = first(item, ["value", "reading", "measurement"]);
     const numericText = typeof rawValue === "string" ? rawValue.trim() : "";
     const value = typeof rawValue === "number" ? rawValue :
-      /^[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?$/i.test(numericText)
+      /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(numericText)
         ? Number(numericText) : Number.NaN;
     const timestamp = toTimestamp(first(item, ["timestamp", "time", "ts", "created_at"]));
     const sensorId = first(item, ["sensorId", "sensor_id", "deviceId", "device_id", "id"]) ?? options.defaultSensorId;
