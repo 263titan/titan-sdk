@@ -234,7 +234,7 @@ export interface TitanTransport {
   request<T>(
     service: TitanService,
     method: string,
-    input?: unknown,
+    input: unknown,
     options: TitanTransportRequestOptions,
   ): Promise<T>;
 }
