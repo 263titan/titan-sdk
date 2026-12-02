@@ -208,3 +208,109 @@ export interface TitanSDK {
 // ── Version ────────────────────────────────────────────────────────────────
 
 export const SDK_VERSION = '0.1.0';
+
+
+/** Logical service names passed to a caller-supplied transport adapter. */
+export type TitanService =
+  | 'auth'
+  | 'color'
+  | 'profiles'
+  | 'compliance'
+  | 'devices'
+  | 'jobs'
+  | 'nesting';
+
+/**
+ * Transport boundary for the Titan service APIs.
+ *
+ * The SDK deliberately does not guess REST/gRPC paths or wire formats. Supply
+ * an adapter that implements the service contracts deployed by your Titan
+ * environment (for example, a generated gRPC-web client or authenticated
+ * gateway client).
+ */
+export interface TitanTransport {
+  request<T>(service: TitanService, method: string, input?: unknown): Promise<T>;
+}
+
+export type TitanSDKErrorCode =
+  | 'CONFIGURATION'
+  | 'AUTH_FAILED'
+  | 'DEVICE_NOT_FOUND'
+  | 'DEVICE_BUSY'
+  | 'INVALID_REQUEST'
+  | 'TIMEOUT'
+  | 'UNAVAILABLE'
+  | 'UNKNOWN';
+
+/** Error shape shared by SDK transport adapters and callers. */
+export class TitanSDKError extends Error {
+  readonly code: TitanSDKErrorCode;
+  readonly cause?: unknown;
+
+  constructor(code: TitanSDKErrorCode, message: string, cause?: unknown) {
+    super(message);
+    this.name = 'TitanSDKError';
+    this.code = code;
+    this.cause = cause;
+  }
+}
+
+/**
+ * Create a typed Titan client over an explicitly configured transport.
+ * This factory does not fabricate service responses or assume undocumented
+ * HTTP/gRPC endpoints; the transport adapter owns protocol and authentication.
+ */
+export function createTitanClient(config: TitanClientConfig & { transport?: TitanTransport }): TitanSDK {
+  if (!config || typeof config !== 'object') {
+    throw new TitanSDKError('CONFIGURATION', 'A client configuration object is required.');
+  }
+  if (!config.transport || typeof config.transport.request !== 'function') {
+    throw new TitanSDKError(
+      'CONFIGURATION',
+      'A TitanTransport adapter is required. Configure a service-contract-compatible transport.',
+    );
+  }
+  if (config.timeout !== undefined && (!Number.isSafeInteger(config.timeout) || config.timeout <= 0)) {
+    throw new TitanSDKError('CONFIGURATION', 'timeout must be a positive safe integer in milliseconds.');
+  }
+
+  const request = <T>(service: TitanService, method: string, input?: unknown): Promise<T> =>
+    Promise.resolve().then(() => config.transport!.request<T>(service, method, input));
+
+  return {
+    auth: {
+      login: (username, password) => request<TitanAuth>('auth', 'login', { username, password }),
+      validate: (token) => request<boolean>('auth', 'validate', { token }),
+    },
+    color: {
+      convertToLab: (color, fromSpace) => request<ColorConversionResult>('color', 'convertToLab', { color, fromSpace }),
+      computeDeltaE: (a, b, formula = 'de2000') => request<DeltaEResult>('color', 'computeDeltaE', { a, b, formula }),
+      findNearestSpotColor: (color, library = 'PANTONE') => request<SpotColor>('color', 'findNearestSpotColor', { color, library }),
+      mapToGamut: (color, intent = 'perceptual') => request<ColorConversionResult>('color', 'mapToGamut', { color, intent }),
+    },
+    profiles: {
+      list: () => request<ICCProfile[]>('profiles', 'list'),
+      import: (filePath) => request<ICCProfile>('profiles', 'import', { filePath }),
+      compare: (a, b) => request<{ score: number; recommendations: string[] }>('profiles', 'compare', { a, b }),
+    },
+    compliance: {
+      evaluate: (standard, measurements) => request<ComplianceResult>('compliance', 'evaluate', { standard, measurements }),
+      getTarget: (standard) => request<ComplianceTarget>('compliance', 'getTarget', { standard }),
+    },
+    devices: {
+      list: () => request<Device[]>('devices', 'list'),
+      getStatus: (deviceId) => request<Device>('devices', 'getStatus', { deviceId }),
+    },
+    jobs: {
+      list: (filter) => request<Job[]>('jobs', 'list', filter),
+      submit: (job) => request<Job>('jobs', 'submit', job),
+      cancel: async (jobId) => { await request<void>('jobs', 'cancel', { jobId }); },
+    },
+    nesting: {
+      score: (parts, materialWidth, kerfWidth) =>
+        request<NestingResult>('nesting', 'score', { parts, materialWidth, kerfWidth }),
+      optimize: (parts, materialWidth, iterations = 50) =>
+        request<NestingResult>('nesting', 'optimize', { parts, materialWidth, iterations }),
+    },
+  };
+}
