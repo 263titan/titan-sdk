@@ -1,7 +1,7 @@
 # @titan/sdk — JavaScript/TypeScript SDK Reference
 
 > [!WARNING]
-> **Implementation status (2026-12):** This package currently provides TypeScript interfaces and type definitions, plus the telemetry parser in the separate `@titan-sdk/telemetry` package. It does **not** currently export the documented `createTitanClient` factory or a working service transport. The API examples below describe the intended interface and are not executable production examples. Do not rely on them until the runtime implementation and service contracts are delivered.
+> **Implementation status (2026-12):** The package exports a typed `createTitanClient` factory and a transport adapter contract, plus the telemetry parser in the separate `@titan-sdk/telemetry` package. A protocol-specific transport is **not bundled**: applications must supply an adapter that matches the deployed Titan service contracts. No undocumented REST/gRPC paths or response formats are assumed.
 
 > **Version 0.1.0** — Typed client bindings for all Titan Production Suite gRPC services.
 
@@ -38,14 +38,16 @@ npm install @titan/sdk
 ## Quick Start
 
 ```ts
-import { createTitanClient, type TitanSDK, type Device, type Job } from '@titan/sdk';
+import { createTitanClient, type TitanSDK, type TitanTransport, type Device, type Job } from '@titan-sdk/client';
+
+// Implement this adapter with the generated gRPC-web client or authenticated
+// gateway client used by your deployment. The SDK intentionally does not
+// invent service URLs, RPC names, or wire formats.
+declare const titanTransport: TitanTransport;
 
 async function main() {
   const sdk: TitanSDK = createTitanClient({
-    authServiceUrl: 'https://auth.titan.local:50051',
-    deviceSyncUrl: 'https://devicesync.titan.local:50052',
-    colorVisionUrl: 'https://colorvision.titan.local:50053',
-    productionIntelUrl: 'https://prodintel.titan.local:50054',
+    transport: titanTransport,
     timeout: 30_000,
   });
 
@@ -293,7 +295,7 @@ async function safeExample(sdk: TitanSDK) {
 
 ### `createTitanClient(config: TitanClientConfig): TitanSDK`
 
-Factory function. Returns a `TitanSDK` instance connected to the configured services.
+Factory function. Returns a typed `TitanSDK` facade over the supplied `TitanTransport`. The transport adapter is responsible for protocol, authentication, endpoint selection, and mapping the deployed service contracts.
 
 ### `TitanClientConfig`
 
