@@ -1,6 +1,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createTitanClient, TitanSDKError, SDK_VERSION } = require('../dist/index.js');
+let createTitanClient;
+let TitanSDKError;
+let SDK_VERSION;
+
+test.before(async () => {
+  ({ createTitanClient, TitanSDKError, SDK_VERSION } = await import('../dist/index.js'));
+});
 
 test('client requires an explicit transport adapter', () => {
   assert.throws(() => createTitanClient({}), (error) =>
