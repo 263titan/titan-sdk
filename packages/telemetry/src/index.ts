@@ -20,6 +20,10 @@ export interface SensorFeedParseResult {
 export interface ParseSensorFeedOptions {
   defaultSensorId?: string;
   defaultMetric?: string;
+  /** Maximum input string length, guarding against unbounded payloads. Defaults to 5 MiB of UTF-16 code units. */
+  maxInputLength?: number;
+  /** Maximum number of records accepted for processing. Defaults to 100,000. */
+  maxRecords?: number;
 }
 type UnknownRecord = Record<string, unknown>;
 
@@ -102,7 +106,24 @@ export function parseSensorFeed(
   input: unknown,
   options: ParseSensorFeedOptions = {},
 ): SensorFeedParseResult {
+  const maxInputLength = options.maxInputLength ?? 5 * 1024 * 1024;
+  const maxRecords = options.maxRecords ?? 100_000;
+  if (!Number.isSafeInteger(maxInputLength) || maxInputLength < 1) {
+    throw new RangeError("maxInputLength must be a positive safe integer");
+  }
+  if (!Number.isSafeInteger(maxRecords) || maxRecords < 1) {
+    throw new RangeError("maxRecords must be a positive safe integer");
+  }
+  if (typeof input === "string" && input.length > maxInputLength) {
+    throw new RangeError(`Sensor feed exceeds the configured input limit of ${maxInputLength} characters`);
+  }
+  if (Array.isArray(input) && input.length > maxRecords) {
+    throw new RangeError(`Sensor feed exceeds the configured record limit of ${maxRecords}`);
+  }
   const records = decodeFeed(input);
+  if (records.length > maxRecords) {
+    throw new RangeError(`Sensor feed exceeds the configured record limit of ${maxRecords}`);
+  }
   const readings: SensorReading[] = [];
   const errors: SensorFeedParseError[] = [];
 
@@ -112,8 +133,10 @@ export function parseSensorFeed(
       return;
     }
     const rawValue = first(item, ["value", "reading", "measurement"]);
+    const numericText = typeof rawValue === "string" ? rawValue.trim() : "";
     const value = typeof rawValue === "number" ? rawValue :
-      typeof rawValue === "string" && rawValue.trim() ? Number(rawValue) : Number.NaN;
+      /^[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?$/i.test(numericText)
+        ? Number(numericText) : Number.NaN;
     const timestamp = toTimestamp(first(item, ["timestamp", "time", "ts", "created_at"]));
     const sensorId = first(item, ["sensorId", "sensor_id", "deviceId", "device_id", "id"]) ?? options.defaultSensorId;
     const metric = first(item, ["metric", "name", "type", "channel"]) ?? options.defaultMetric;
