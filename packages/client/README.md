@@ -1,5 +1,8 @@
 # @titan/sdk — JavaScript/TypeScript SDK Reference
 
+> [!WARNING]
+> **Implementation status (2026-12):** This package currently provides TypeScript interfaces and type definitions, plus the telemetry parser in the separate `@titan-sdk/telemetry` package. It does **not** currently export the documented `createTitanClient` factory or a working service transport. The API examples below describe the intended interface and are not executable production examples. Do not rely on them until the runtime implementation and service contracts are delivered.
+
 > **Version 0.1.0** — Typed client bindings for all Titan Production Suite gRPC services.
 
 ### Core Languages & Runtime
