@@ -10,10 +10,7 @@
 // ── Core Client ────────────────────────────────────────────────────────────
 
 export interface TitanClientConfig {
-  authServiceUrl?: string;
-  colorVisionUrl?: string;
-  productionIntelUrl?: string;
-  deviceSyncUrl?: string;
+  /** Per-request deadline passed to the transport adapter. Defaults to 30 seconds. */
   timeout?: number;
 }
 
@@ -228,8 +225,18 @@ export type TitanService =
  * environment (for example, a generated gRPC-web client or authenticated
  * gateway client).
  */
+export interface TitanTransportRequestOptions {
+  /** The adapter must enforce this deadline and abort underlying work when possible. */
+  timeoutMs: number;
+}
+
 export interface TitanTransport {
-  request<T>(service: TitanService, method: string, input?: unknown): Promise<T>;
+  request<T>(
+    service: TitanService,
+    method: string,
+    input?: unknown,
+    options?: TitanTransportRequestOptions,
+  ): Promise<T>;
 }
 
 export type TitanSDKErrorCode =
@@ -274,13 +281,50 @@ export function createTitanClient(config: TitanClientConfig & { transport?: Tita
     throw new TitanSDKError('CONFIGURATION', 'timeout must be a positive safe integer in milliseconds.');
   }
 
-  const request = <T>(service: TitanService, method: string, input?: unknown): Promise<T> =>
-    Promise.resolve().then(() => config.transport!.request<T>(service, method, input));
+  const transport = config.transport;
+  const timeoutMs = config.timeout ?? 30_000;
+
+  const request = async <T>(service: TitanService, method: string, input?: unknown): Promise<T> => {
+    try {
+      return await transport.request<T>(service, method, input, { timeoutMs });
+    } catch (cause) {
+      if (cause instanceof TitanSDKError) throw cause;
+      const message = cause instanceof Error ? cause.message : 'Titan service request failed';
+      throw new TitanSDKError('UNKNOWN', message, cause);
+    }
+  };
+
+  const requireText = (value: unknown, label: string): void => {
+    if (typeof value !== 'string' || value.trim().length === 0) {
+      throw new TitanSDKError('INVALID_REQUEST', `${label} must be a non-empty string.`);
+    }
+  };
+
+  const validateParts = (parts: NestingPart[]): void => {
+    if (!Array.isArray(parts) || parts.length === 0) {
+      throw new TitanSDKError('INVALID_REQUEST', 'parts must be a non-empty array.');
+    }
+    for (const part of parts) {
+      requireText(part?.partId, 'partId');
+      if (!Number.isFinite(part.width) || part.width <= 0 ||
+          !Number.isFinite(part.height) || part.height <= 0 ||
+          !Number.isFinite(part.minSpacing) || part.minSpacing < 0) {
+        throw new TitanSDKError('INVALID_REQUEST', `Part ${part.partId} has invalid dimensions or spacing.`);
+      }
+    }
+  };
 
   return {
     auth: {
-      login: (username, password) => request<TitanAuth>('auth', 'login', { username, password }),
-      validate: (token) => request<boolean>('auth', 'validate', { token }),
+      login: (username, password) => {
+        requireText(username, 'username');
+        requireText(password, 'password');
+        return request<TitanAuth>('auth', 'login', { username, password });
+      },
+      validate: (token) => {
+        requireText(token, 'token');
+        return request<boolean>('auth', 'validate', { token });
+      },
     },
     color: {
       convertToLab: (color, fromSpace) => request<ColorConversionResult>('color', 'convertToLab', { color, fromSpace }),
@@ -290,7 +334,7 @@ export function createTitanClient(config: TitanClientConfig & { transport?: Tita
     },
     profiles: {
       list: () => request<ICCProfile[]>('profiles', 'list'),
-      import: (filePath) => request<ICCProfile>('profiles', 'import', { filePath }),
+      import: (filePath) => { requireText(filePath, 'filePath'); return request<ICCProfile>('profiles', 'import', { filePath }); },
       compare: (a, b) => request<{ score: number; recommendations: string[] }>('profiles', 'compare', { a, b }),
     },
     compliance: {
@@ -299,18 +343,34 @@ export function createTitanClient(config: TitanClientConfig & { transport?: Tita
     },
     devices: {
       list: () => request<Device[]>('devices', 'list'),
-      getStatus: (deviceId) => request<Device>('devices', 'getStatus', { deviceId }),
+      getStatus: (deviceId) => { requireText(deviceId, 'deviceId'); return request<Device>('devices', 'getStatus', { deviceId }); },
     },
     jobs: {
       list: (filter) => request<Job[]>('jobs', 'list', filter),
-      submit: (job) => request<Job>('jobs', 'submit', job),
-      cancel: async (jobId) => { await request<void>('jobs', 'cancel', { jobId }); },
+      submit: (job) => {
+        if (!job || typeof job !== 'object') throw new TitanSDKError('INVALID_REQUEST', 'job must be an object.');
+        requireText(job.title, 'job.title');
+        requireText(job.type, 'job.type');
+        if (job.deviceId !== undefined) requireText(job.deviceId, 'job.deviceId');
+        return request<Job>('jobs', 'submit', job);
+      },
+      cancel: async (jobId) => { requireText(jobId, 'jobId'); await request<void>('jobs', 'cancel', { jobId }); },
     },
     nesting: {
-      score: (parts, materialWidth, kerfWidth) =>
-        request<NestingResult>('nesting', 'score', { parts, materialWidth, kerfWidth }),
-      optimize: (parts, materialWidth, iterations = 50) =>
-        request<NestingResult>('nesting', 'optimize', { parts, materialWidth, iterations }),
+      score: (parts, materialWidth, kerfWidth) => {
+        validateParts(parts);
+        if (!Number.isFinite(materialWidth) || materialWidth <= 0 || !Number.isFinite(kerfWidth) || kerfWidth < 0) {
+          throw new TitanSDKError('INVALID_REQUEST', 'materialWidth must be positive and kerfWidth must be non-negative.');
+        }
+        return request<NestingResult>('nesting', 'score', { parts, materialWidth, kerfWidth });
+      },
+      optimize: (parts, materialWidth, iterations = 50) => {
+        validateParts(parts);
+        if (!Number.isFinite(materialWidth) || materialWidth <= 0 || !Number.isSafeInteger(iterations) || iterations < 1) {
+          throw new TitanSDKError('INVALID_REQUEST', 'materialWidth and iterations must be positive valid values.');
+        }
+        return request<NestingResult>('nesting', 'optimize', { parts, materialWidth, iterations });
+      },
     },
   };
 }
