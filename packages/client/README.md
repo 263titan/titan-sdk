@@ -1,4 +1,4 @@
-# @titan/sdk — JavaScript/TypeScript SDK Reference
+# @titan-sdk/client — JavaScript/TypeScript SDK Reference
 
 > [!WARNING]
 > **Implementation status (2026-12):** The package exports a typed `createTitanClient` factory and a transport adapter contract, plus the telemetry parser in the separate `@titan-sdk/telemetry` package. A protocol-specific transport is **not bundled**: applications must supply an adapter that matches the deployed Titan service contracts. No undocumented REST/gRPC paths or response formats are assumed.
@@ -22,7 +22,7 @@
 **npm:**
 
 ```bash
-npm install @titan/sdk
+npm install @titan-sdk/client
 ```
 
 **pnpm workspace reference** (monorepo):
@@ -30,7 +30,7 @@ npm install @titan/sdk
 ```json
 {
   "dependencies": {
-    "@titan/sdk": "workspace:*"
+    "@titan-sdk/client": "workspace:*"
   }
 }
 ```
@@ -77,7 +77,7 @@ main().catch(console.error);
 ## Color Management
 
 ```ts
-import type { TitanSDK, LabColor, RGBColor, ICCProfile, SpotColor, DeltaEResult } from '@titan/sdk';
+import type { TitanSDK, LabColor, RGBColor, ICCProfile, SpotColor, DeltaEResult } from '@titan-sdk/client';
 
 async function colorExamples(sdk: TitanSDK) {
   // Convert an sRGB color to Lab.
@@ -110,7 +110,7 @@ async function colorExamples(sdk: TitanSDK) {
 ## ICC Profile Management
 
 ```ts
-import type { TitanSDK, ICCProfile } from '@titan/sdk';
+import type { TitanSDK, ICCProfile } from '@titan-sdk/client';
 
 async function profileExamples(sdk: TitanSDK) {
   // List all installed profiles.
@@ -137,7 +137,7 @@ async function profileExamples(sdk: TitanSDK) {
 ## Compliance Testing
 
 ```ts
-import type { TitanSDK, LabColor, ComplianceResult } from '@titan/sdk';
+import type { TitanSDK, LabColor, ComplianceResult } from '@titan-sdk/client';
 
 async function complianceExample(sdk: TitanSDK) {
   // Fetch the Fogra39 target for reference.
@@ -167,7 +167,7 @@ async function complianceExample(sdk: TitanSDK) {
 ## Device and Job Management
 
 ```ts
-import type { TitanSDK, Device, Job, JobStatus } from '@titan/sdk';
+import type { TitanSDK, Device, Job, JobStatus } from '@titan-sdk/client';
 
 async function deviceJobExamples(sdk: TitanSDK) {
   // List all devices.
@@ -206,7 +206,7 @@ async function deviceJobExamples(sdk: TitanSDK) {
 ## Nesting Optimization
 
 ```ts
-import type { TitanSDK, NestingPart, NestingResult } from '@titan/sdk';
+import type { TitanSDK, NestingPart, NestingResult } from '@titan-sdk/client';
 
 async function nestingExample(sdk: TitanSDK) {
   const parts: NestingPart[] = [
@@ -240,7 +240,7 @@ async function nestingExample(sdk: TitanSDK) {
 Subscribe to real-time job updates from the SDK client:
 
 ```ts
-import type { TitanSDK, Job } from '@titan/sdk';
+import type { TitanSDK, Job } from '@titan-sdk/client';
 
 async function realtimeExample(sdk: TitanSDK) {
   const job: Job = await sdk.jobs.submit({
@@ -274,7 +274,7 @@ async function realtimeExample(sdk: TitanSDK) {
 The SDK throws typed errors. Catch and inspect them:
 
 ```ts
-import { TitanSDKError, type TitanSDK } from '@titan/sdk';
+import { TitanSDKError, type TitanSDK } from '@titan-sdk/client';
 
 async function safeExample(sdk: TitanSDK) {
   try {
