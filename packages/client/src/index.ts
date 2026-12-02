@@ -267,7 +267,7 @@ export class TitanSDKError extends Error {
  * This factory does not fabricate service responses or assume undocumented
  * HTTP/gRPC endpoints; the transport adapter owns protocol and authentication.
  */
-export function createTitanClient(config: TitanClientConfig & { transport?: TitanTransport }): TitanSDK {
+export function createTitanClient(config: TitanClientConfig & { transport: TitanTransport }): TitanSDK {
   if (!config || typeof config !== 'object') {
     throw new TitanSDKError('CONFIGURATION', 'A client configuration object is required.');
   }
